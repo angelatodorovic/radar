@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Radar</title>
+<meta name="description" content="Early warning for luxury houses: when tourist demand in Japan is about to move, and why.">
+<meta name="theme-color" content="#24345f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Radar">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/shell.css">
+</head>
+<body class="shell">
+<aside class="side" aria-label="Main">
+  <a class="brand" href="#today">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".5"/><path d="M16 16 L27 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="22" cy="11.5" r="2.4" fill="#4d9bff"/></svg>
+    <span>Borrowed Demand<br>Radar</span>
+  </a>
+  <nav class="nav" id="nav">
+    <a href="#today" data-v="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12l6-4"/></svg><span>Today</span></a>
+    <a href="#copilot" data-v="copilot"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Copilot</span></a>
+    <a href="#signals" data-v="signals"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span>Signals</span></a>
+    <a href="#forecast" data-v="forecast"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M7 15l4-4 3 3 5-6"/></svg><span>Forecast</span></a>
+    <a href="#evidence" data-v="evidence"><svg viewBox="0 0 24 24"><path d="M6 20V10M12 20V4M18 20v-7"/></svg><span>Evidence</span></a>
+    <a href="#how" data-v="how"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 12h3M14 12h3"/></svg><span>How it works</span></a>
+  </nav>
+  <div class="side-foot" id="conn"></div>
+</aside>
+
+<main class="main">
+<!-- ================= TODAY ================= -->
+<section class="view" id="view-today" aria-labelledby="h-today">
+  <header class="vh">
+    <div><div class="small muted" id="today-date"></div><h1 id="h-today">Morning brief</h1></div>
+    <button class="btn ghost sm" id="install-btn" hidden>Install app</button>
+  </header>
+  <div class="brief panel" id="brief">
+    <div class="brief-text" id="brief-text">Loading</div>
+    <div class="brief-meta small muted" id="brief-meta"></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="globe" id="globe" role="img" aria-label="Globe showing tourist flows from China, Korea and Taiwan to Japan"></div>
+    <div class="stage-over">
+      <div class="stage-top">
+        <div>
+          <div class="stage-month num" id="g-month"></div>
+          <div class="stage-sub" id="g-sub">Monthly visitors to Japan</div>
+        </div>
+        
+      </div>
+      <div class="stage-bottom">
+      <div class="stage-board" id="g-board"></div>
+      <div class="scrub">
+        <button class="play" id="g-play" aria-label="Play the timeline"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+        <input type="range" id="g-range" min="0" max="1" value="1" aria-label="Month">
+        <div class="scrub-ticks" id="g-ticks"></div>
+      </div>
+      </div>
+    </div>
+    <div class="globe-fallback" id="globe-fallback" hidden>3D view unavailable on this device. The board below shows the same data.</div>
+  </div>
+
+  <div class="grid g-main" style="margin-top:16px">
+    <div class="panel">
+      <div class="panel-head"><h3 id="nc-title">Next month</h3></div>
+      <div style="display:flex; gap:24px; align-items:flex-end; flex-wrap:wrap">
+        <div><div class="hero-num num" id="nc-hero">–</div><div class="muted small" id="nc-sub"></div></div>
+        <div class="stat-row" style="flex:1; min-width:240px" id="nc-stats"></div>
+      </div>
+      <div class="decomp" id="nc-decomp"></div>
+      <div class="chart short" id="ch-nowcast" role="img" aria-label="Duty-free sales history and forecast"></div>
+      <div class="panel-note" id="nc-note"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>Alerts</h3><a class="small" href="#signals">All signals</a></div>
+      <ul class="feed" id="feed"></ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= COPILOT ================= -->
+<section class="view chat-view" id="view-copilot" aria-labelledby="h-cp">
+  <header class="vh"><div><h1 id="h-cp">Analyst copilot</h1><p class="muted small" id="cp-mode"></p></div>
+    <button class="btn ghost sm" id="cp-clear">New conversation</button></header>
+  <div class="chat" id="chat" aria-live="polite">
+    <div class="chat-empty" id="chat-empty">
+      <p class="muted">Ask about demand, the yen, a news event or a what-if. Every number comes from the model's own tools.</p>
+      <div class="sugg" id="sugg"></div>
+    </div>
+  </div>
+  <form class="composer" id="composer">
+    <label class="sr-only" for="cp-input">Your question</label>
+    <textarea id="cp-input" rows="1" placeholder="What happens to Ginza if Beijing lifts the advisory in March?"></textarea>
+    <button class="btn" id="cp-send" type="submit">Ask</button>
+  </form>
+</section>
+
+<!-- ================= SIGNALS ================= -->
+<section class="view" id="view-signals" aria-labelledby="h-sg">
+  <header class="vh"><div><h1 id="h-sg">Signals</h1><p class="muted small">News in Chinese, Korean, Japanese and English, read by Claude and scored by a fixed rule.</p></div></header>
+  <div class="grid g-main">
+    <div class="panel">
+      <div class="panel-head"><h3>Live news</h3>
+        <div class="seg" id="sg-origin" role="group" aria-label="Origin">
+          <button data-v="" aria-pressed="true">All</button><button data-v="CN" aria-pressed="false">China</button><button data-v="KR" aria-pressed="false">Korea</button><button data-v="TW" aria-pressed="false">Taiwan</button>
+        </div></div>
+      <ul class="feed tall" id="sg-articles"></ul>
+    </div>
+    <div class="panel" id="rd-panel">
+      <div class="panel-head"><h3>Read any text</h3><span class="small muted" id="rd-origin"></span></div>
+      <select id="rd-example" style="width:100%; margin-bottom:8px" aria-label="Example"></select>
+      <label class="sr-only" for="rd-text">Text to read</label>
+      <textarea id="rd-text" placeholder="Paste a headline or post in any language"></textarea>
+      <div class="controls" style="margin-top:10px" id="rd-keyrow">
+        <input type="password" id="rd-key" placeholder="Anthropic API key (only without a server)" style="flex:1; min-width:180px" autocomplete="off" aria-label="Anthropic API key">
+      </div>
+      <div class="controls"><button class="btn" id="rd-run">Read with Claude</button><button class="btn ghost" id="rd-offline">Stored reading</button><span class="small muted" id="rd-status" role="status"></span></div>
+      <ul class="checks" id="rd-checks"></ul>
+      <div class="formula" id="rd-formula" style="margin-top:12px"></div>
+      <div class="stat-row" id="rd-impact" style="margin-top:12px"></div>
+      <p class="panel-note" id="rd-impact-note"></p>
+      <details><summary>Prompt sent to the model</summary><pre class="formula" id="rd-prompt" style="margin-top:8px; max-height:260px; overflow:auto"></pre></details>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <div class="panel-head"><h3>Event history</h3><span class="small muted">Hand-checked corpus 2016–2026 plus events found live</span></div>
+    <div style="overflow-x:auto"><table class="tbl" id="corpus"></table></div>
+  </div>
+</section>
+
+<!-- ================= FORECAST ================= -->
+<section class="view" id="view-forecast" aria-labelledby="h-fc">
+  <header class="vh"><div><h1 id="h-fc">Forecast and scenarios</h1><p class="muted small">Effects over the next two months, from the estimated elasticities.</p></div></header>
+  <div class="grid g-main">
+    <div class="panel">
+      <div class="grid" style="gap:18px">
+        <div class="slider"><div class="slider-top"><label for="sc-yen">Yen per yuan</label><b id="sc-yen-v"></b></div><input type="range" id="sc-yen" min="-20" max="20" step="1" value="0"><div class="small muted">Right = weaker yen (Japan cheaper for Chinese shoppers)</div></div>
+        <div class="slider"><div class="slider-top"><label for="sc-cn">New event, mainland China</label><b id="sc-cn-v"></b></div><input type="range" id="sc-cn" min="-3" max="3" step="1" value="0"></div>
+        <div class="slider"><div class="slider-top"><label for="sc-kr">New event, South Korea</label><b id="sc-kr-v"></b></div><input type="range" id="sc-kr" min="-3" max="3" step="1" value="0"></div>
+        <div class="slider"><div class="slider-top"><label for="sc-tw">New event, Taiwan</label><b id="sc-tw-v"></b></div><input type="range" id="sc-tw" min="-3" max="3" step="1" value="0"></div>
+        <div class="controls"><span class="ctl-label">Presets</span>
+          <button class="btn ghost sm" data-preset="advisory">China travel advisory</button><button class="btn ghost sm" data-preset="lift">Advisory lifted</button>
+          <button class="btn ghost sm" data-preset="boycott">Korea boycott 2019</button><button class="btn ghost sm" data-preset="yen10">Yen 10% stronger</button><button class="btn ghost sm" data-preset="reset">Reset</button></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>Expected change over two months</h3><button class="btn ghost sm" id="sc-ask">Ask the copilot</button></div>
+      <div class="stat-row three" id="sc-out"></div>
+      <div class="chart short" id="ch-sc" role="img" aria-label="Expected change in arrivals by origin"></div>
+      <div class="callout" id="sc-rec" style="margin-top:10px"></div>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <div class="panel-head"><h3>Arrivals and the shock index</h3>
+      <div class="seg" id="seg-range" role="group" aria-label="Time range"><button aria-pressed="false" data-v="2015">Since 2015</button><button aria-pressed="true" data-v="2023">Since 2023</button></div></div>
+    <div class="chart" id="ch-arrivals" role="img" aria-label="Monthly arrivals by origin"></div>
+    <div class="chart short" id="ch-shock" role="img" aria-label="Shock index by origin"></div>
+    <div class="panel-note">Top: monthly arrivals (JNTO). Bottom: shock index (negative = demand leaving). Grey: COVID border closures, excluded from all models.</div>
+  </div>
+</section>
+
+<!-- ================= EVIDENCE ================= -->
+<section class="view" id="view-evidence" aria-labelledby="h-bt">
+  <header class="vh"><div><h1 id="h-bt">Does the AI signal beat the yen regression?</h1><p class="muted small">Trained on Mar 2015–Dec 2024, tested on the 20 months from Jan 2025 to Aug 2026 that the models never saw.</p></div></header>
+  <div class="panel">
+    <div class="controls"><span class="ctl-label">Series</span>
+      <div class="seg" id="bt-target" role="group" aria-label="Series"><button data-v="CN" aria-pressed="true">China arrivals</button><button data-v="KR" aria-pressed="false">Korea</button><button data-v="TW" aria-pressed="false">Taiwan</button><button data-v="dl_df_sales_bn" aria-pressed="false">Duty-free sales</button><button data-v="dl_spend_per_shopper" aria-pressed="false">Spend per shopper</button></div></div>
+    <div class="controls"><span class="ctl-label">Shock model</span>
+      <div class="seg" id="bt-spec" role="group" aria-label="Shock model"><button data-v="transfer_korea" aria-pressed="true">Learned from Korea 2019</button><button data-v="with_lag" aria-pressed="false">With booking lag</button><button data-v="same_month" aria-pressed="false">Same month only</button></div>
+      <span class="ctl-label">Estimation</span>
+      <div class="seg" id="bt-scheme" role="group" aria-label="Estimation"><button data-v="fixed" aria-pressed="true">Fixed</button><button data-v="expanding" aria-pressed="false">Monthly</button></div></div>
+    <div class="chart tall" id="ch-bt" role="img" aria-label="Actual versus forecast monthly change"></div>
+    <div class="grid g-2" style="margin-top:8px"><div><table class="tbl" id="bt-metrics"></table></div><div class="callout" id="bt-read"></div></div>
+  </div>
+  <div class="grid g-main" style="margin-top:16px">
+    <div class="panel">
+      <div class="panel-head"><h3 id="ev-title">The yen and spending per shopper</h3>
+        <div class="seg" id="ev-target" role="group" aria-label="Measure"><button data-v="spend_per_shopper" aria-pressed="true">Spend per shopper</button><button data-v="sales" aria-pressed="false">Sales</button><button data-v="shoppers" aria-pressed="false">Shoppers</button></div></div>
+      <div class="chart tall" id="ch-scatter" role="img" aria-label="Yen versus spending"></div>
+    </div>
+    <div class="panel">
+      <div class="stat-row three" id="ev-stats"></div>
+      <h3 style="margin-top:18px">Is it one period?</h3>
+      <div class="chart short" id="ch-rolling" role="img" aria-label="Rolling correlation"></div>
+      <p class="panel-note" id="ev-rolling-note"></p>
+      <div class="callout" id="ev-placebo"></div>
+    </div>
+  </div>
+  <div class="grid g-2" style="margin-top:16px">
+    <div class="panel"><div class="panel-head"><h3>Home-market check: Hermès</h3><span class="small muted">Growth at constant exchange rates</span></div><div class="chart" id="ch-hermes" role="img" aria-label="Hermès growth"></div><p class="panel-note" id="ev-hermes-note"></p></div>
+    <div class="panel"><div class="panel-head"><h3>Price advantage of buying in Japan</h3><span class="small muted">Currency part, list prices fixed</span></div><div class="chart" id="ch-pai" role="img" aria-label="Price advantage"></div><p class="panel-note">How much cheaper the same yen price became in each shopper's currency versus 2015–2019.</p></div>
+  </div>
+  <div class="panel" style="margin-top:16px"><div class="panel-head"><h3>All results</h3><span class="small muted">RMSE of monthly log changes</span></div><div style="overflow-x:auto"><table class="tbl" id="bt-all"></table></div></div>
+</section>
+
+<!-- ================= HOW IT WORKS ================= -->
+<section class="view" id="view-how" aria-labelledby="h-how">
+  <header class="vh"><div><h1 id="h-how">How it works</h1><p class="muted small">From a news headline to a decision, every morning.</p></div></header>
+  <ol class="flow6">
+    <li><b>Collect</b><span>Exchange rates from the ECB, news feeds in Chinese, Korean, Japanese and English, monthly arrivals (JNTO) and duty-free sales (JDSA).</span></li>
+    <li class="ai"><b>Screen</b><span>Claude Haiku reads every headline and keeps only those about travel from China, Korea or Taiwan to Japan.</span></li>
+    <li class="ai"><b>Read</b><span>Claude Sonnet reads each relevant article and answers five yes/no questions, in a fixed format.</span></li>
+    <li><b>Score</b><span>A fixed formula, not the AI, turns the answers into a score from −3 to +3 that fades over time.</span></li>
+    <li><b>Forecast</b><span>A regression combines the score with the yen and the season to forecast arrivals and duty-free sales.</span></li>
+    <li class="ai"><b>Act</b><span>Morning brief, alerts and the copilot, which answers what-if questions with the model's own tools.</span></li>
+  </ol>
+  <p class="small muted" style="margin-top:8px"><span class="key-ai"></span> Steps that use AI</p>
+
+  <div class="panel" style="margin-top:16px">
+    <div class="panel-head"><h3>One headline, all the way through</h3><span class="small muted">The China travel advisory, 14 November 2025</span></div>
+    <div class="trace">
+      <div><div class="tl">1. News in</div><div class="tv zh">外交部提醒中国公民近期避免前往日本。国航、东航、南航宣布赴日航班可免费退改。</div><div class="small muted">Example text based on the reporting: "The foreign ministry reminds Chinese citizens to avoid travel to Japan. Air China, China Eastern and China Southern offer free refunds."</div></div>
+      <div><div class="tl">2. Screen</div><div class="tv">Relevant · mainland China</div></div>
+      <div><div class="tl">3. Read: five questions</div>
+        <ul class="checks tight">
+          <li class="on"><span class="box">✓</span>Government acts</li><li class="on"><span class="box">✓</span>Travel warning</li><li class="on"><span class="box">✓</span>Airlines act</li><li class="on"><span class="box">✓</span>Mass cancellations</li><li><span class="box"></span>Disaster in Japan</li>
+        </ul></div>
+      <div><div class="tl">4. Score</div><div class="formula">1 + 1 (warning) + 1 (airlines)
+= 3, negative → −3
+fades with a 12-month half-life</div></div>
+      <div><div class="tl">5. Forecast</div><div class="tv"><span id="hw-arr"></span> Chinese arrivals over two months</div><div class="small muted" id="hw-arr-note"></div></div>
+      <div><div class="tl">6. Act</div><div class="tv">Alert: "▼ CN: official advisory"</div><div class="small muted">Board turns to <b>Leaving</b>; the brief recommends holding Japan replenishment.</div></div>
+    </div>
+  </div>
+
+  <div class="grid g-2" style="margin-top:16px">
+    <div class="panel">
+      <h3>Where AI is used</h3>
+      <table class="tbl" style="margin-top:8px">
+        <thead><tr><th>Job</th><th>Model</th><th>Why this model</th></tr></thead>
+        <tbody>
+          <tr><td>Screen headlines</td><td>Claude Haiku 5.5</td><td>Hundreds a day: cheap and fast</td></tr>
+          <tr><td>Read articles</td><td>Claude Sonnet 5.5</td><td>Judgement in three languages</td></tr>
+          <tr><td>Morning brief</td><td>Claude Sonnet 5.5</td><td>Written from the model's numbers only</td></tr>
+          <tr><td>Copilot</td><td>Claude Sonnet 5.5</td><td>Calls 7 read-only tools; cannot invent numbers</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <h3>Where it is not</h3>
+      <p style="margin-top:8px">The <b>forecast is a regression</b>: monthly change = season + β × yen + γ × shock score (this month and last). In Part 2 it beat random forest and gradient boosting on months it had never seen.</p>
+      <p>The <b>score is a formula</b>, so every number can be checked by hand, and the same calculation is reproduced in the Excel workbook.</p>
+      <div class="formula" id="hw-coef"></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h3>Built with</h3>
+    <div class="stack-row">
+      <span><b>Data and model</b> Python · pandas · numpy · scipy</span>
+      <span><b>Server</b> FastAPI · SQLite · daily scheduler · Anthropic API</span>
+      <span><b>App</b> JavaScript · ECharts · WebGL globe · installable web app</span>
+      <span><b>Checks</b> end-to-end tests · Excel workbook reproduces every result</span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SETTINGS (hidden from navigation; open app.html#settings for admin) ================= -->
+<section class="view" id="view-settings" aria-labelledby="h-st">
+  <header class="vh"><div><h1 id="h-st">Settings</h1></div></header>
+  <div class="grid g-2">
+    <div class="panel">
+      <h3>Alerts on this device</h3>
+      <p class="muted small">Get a notification when Claude finds an event that moves the shock index, or when a market changes status.</p>
+      <div class="controls"><button class="btn" id="push-on">Turn on alerts</button><button class="btn ghost" id="push-test" hidden>Send a test alert</button><span class="small muted" id="push-status"></span></div>
+      <h3 style="margin-top:20px">Install</h3>
+      <p class="muted small" id="install-help">On a phone: open this page, then Share → Add to Home Screen (iPhone) or the menu → Install app (Android). On a computer: the install icon in the address bar.</p>
+      <h3 style="margin-top:20px">Connection</h3>
+      <div id="st-conn" class="small"></div>
+    </div>
+    <div class="panel">
+      <h3>Admin</h3>
+      <p class="muted small">Needs the server's admin token. Monthly arrivals (JNTO) and duty-free figures (JDSA) are published once a month; enter them here and the model refits.</p>
+      <div class="controls"><input type="password" id="ad-token" placeholder="Admin token" aria-label="Admin token" style="flex:1"><button class="btn ghost" id="ad-run">Run the pipeline now</button></div>
+      <form id="ad-form" class="grid" style="gap:8px">
+        <div class="controls"><select id="ad-kind" aria-label="Data"><option value="arrivals">JNTO arrivals</option><option value="dutyfree">JDSA duty-free</option></select><input type="text" id="ad-month" placeholder="2026-09" aria-label="Month" style="width:110px"></div>
+        <div class="controls" id="ad-fields"></div>
+        <div class="controls"><input type="text" id="ad-source" placeholder="Source link" aria-label="Source link" style="flex:1"><button class="btn" type="submit">Save and refit</button></div>
+        <span class="small muted" id="ad-status" role="status"></span>
+      </form>
+    </div>
+  </div>
+</section>
+</main>
+
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.6.0/echarts.min.js" crossorigin="anonymous"></script>
+<script>window.echarts || document.write('<script src="assets/echarts.min.js"><\/script>')</script>
+<script src="https://cdn.jsdelivr.net/npm/globe.gl@2.46.2/dist/globe.gl.min.js" crossorigin="anonymous"></script>
+<script>window.Globe || document.write('<script src="assets/globe.gl.min.js"><\/script>')</script>
+<script src="assets/reader.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/globe-view.js"></script>
+<script src="assets/copilot.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
