@@ -1,0 +1,7 @@
+__pycache__/
+pipeline/out/
+server/var/
+*.pyc
+.DS_Store
+.env
+.pytest_cache/
