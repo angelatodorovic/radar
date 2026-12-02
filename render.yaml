@@ -3,7 +3,7 @@
 # For always-on with saved data: change plan to starter and add the disk block below.
 services:
   - type: web
-    name: demand-radar
+    name: borrowed-demand-radar
     runtime: docker
     plan: free
     envVars:

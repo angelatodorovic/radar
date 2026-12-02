@@ -42,6 +42,16 @@ body.shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-hei
 .brief-text { font-size: var(--step-1); line-height: 1.55; max-width: 75ch; color: var(--ink); }
 .brief-meta { margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .brief-meta .ai { display: inline-flex; gap: 6px; align-items: center; }
+.brief-text { white-space: pre-line; transition: opacity .2s; }
+.brief.is-busy .brief-text { opacity: .45; }
+.brief-ask { margin-top: 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; max-width: 75ch; }
+.brief-ask input { min-width: 0; font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line, rgba(127,127,127,.35)); background: transparent; color: inherit; }
+.brief-ask input:focus-visible { outline: 2px solid var(--indigo); outline-offset: 1px; }
+.brief-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.brief-chips button.chip[hidden] { display: none; }
+.brief-chips button.chip { border: 0; cursor: pointer; font: inherit; font-size: 0.75rem; }
+.brief-chips button.chip:hover { background: #e2e7f4; }
+.brief-chips button.chip:focus-visible { outline: 2px solid var(--indigo); outline-offset: 1px; }
 
 /* globe stage: the one dark, loud element */
 .stage {
@@ -74,7 +84,9 @@ body.shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-hei
 .play { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: #fff; cursor: pointer; display: grid; place-items: center; }
 .play svg { width: 18px; height: 18px; fill: currentColor; }
 .scrub input[type="range"] { accent-color: #4d9bff; }
-.scrub-ticks { grid-column: 2; display: flex; justify-content: space-between; font-size: 0.7rem; color: #8091bb; }
+.scrub-ticks { grid-column: 2; display: flex; justify-content: space-between; font-size: 0.7rem; color: #8091bb; position: relative; padding-top: 6px; }
+.scrub-ticks .proj-band { position: absolute; right: 0; top: 0; height: 3px; border-radius: 2px; background: repeating-linear-gradient(135deg, rgba(200,214,255,.75) 0 3px, transparent 3px 6px); }
+.stage.is-proj .stage-month { opacity: .8; }
 .globe-fallback[hidden] { display: none; }
 .globe-fallback { position: absolute; inset: 0; display: grid; place-items: center; color: #9fb0d6; padding: 24px; text-align: center; }
 @media (max-width: 860px) {

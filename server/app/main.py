@@ -89,6 +89,24 @@ def brief():
     return {"created_at": None, "model": "template", "text": jobs.template_brief(model.payload())}
 
 
+class BriefIn(BaseModel):
+    instruction: str = ""
+
+
+@app.post("/api/brief")
+def brief_rewrite(body: BriefIn):
+    """Write a fresh brief now. An instruction ("focus on Korea", "three bullets for the CFO") shapes it."""
+    ins = body.instruction.strip()
+    if len(ins) > 300:
+        raise HTTPException(413, "Instruction too long (300 characters max)")
+    try:
+        return jobs.write_brief(model.payload(), instruction=ins or None)
+    except llm.LLMUnavailable as ex:
+        raise HTTPException(503, str(ex))
+    except Exception as ex:  # API error from Claude: report it instead of a bare 500
+        raise HTTPException(502, f"Claude could not write the brief: {ex}")
+
+
 class ReadIn(BaseModel):
     text: str
 

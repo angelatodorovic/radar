@@ -17,6 +17,7 @@ DATA = Path(os.environ.get("RADAR_DATA_DIR", Path(__file__).resolve().parent / "
 COVID_START, BOOM_START, BUST_START = 2020, 2023, 2025
 TRAIN_START = pd.Timestamp("2015-03-01")
 TEST_START = pd.Timestamp("2025-01-01")
+TEST_END = pd.Timestamp("2026-08-01")   # evaluation window is fixed; later months are "Live" (used for the forecast, not the test)
 ORIGINS = {"CN": "China", "KR": "South Korea", "TW": "Taiwan"}
 
 
@@ -70,5 +71,6 @@ def load_monthly() -> pd.DataFrame:
 def role(m: pd.DataFrame) -> pd.Series:
     r = pd.Series("", index=m.index)
     r[m["in_sample"] & (m.index >= TRAIN_START) & (m.index < TEST_START)] = "Train"
-    r[m["in_sample"] & (m.index >= TEST_START)] = "Test"
+    r[m["in_sample"] & (m.index >= TEST_START) & (m.index <= TEST_END)] = "Test"
+    r[m["in_sample"] & (m.index > TEST_END)] = "Live"
     return r

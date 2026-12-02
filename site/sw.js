@@ -1,5 +1,5 @@
 /* Service worker: offline shell, fresh data when online, push notifications. */
-const VERSION = "radar-v5";
+const VERSION = "radar-v6";
 const SHELL = ["app.html", "index.html", "config.js", "manifest.webmanifest", "assets/app.css", "assets/shell.css", "assets/core.js",
   "assets/app.js", "assets/copilot.js", "assets/globe-view.js", "assets/reader.js", "assets/favicon.svg", "assets/icon-192.png",
   "data/radar.json", "data/countries.geo.json"];

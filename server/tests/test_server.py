@@ -26,10 +26,10 @@ RSS = """<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><titl
 </channel></rss>"""
 
 ECB = """KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE
-EXR.D.JPY.EUR.SP00.A,D,JPY,EUR,SP00,A,2026-09-15,178.10
-EXR.D.CNY.EUR.SP00.A,D,CNY,EUR,SP00,A,2026-09-15,7.7400
-EXR.D.KRW.EUR.SP00.A,D,KRW,EUR,SP00,A,2026-09-15,1550.0
-EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-09-15,1.1560
+EXR.D.JPY.EUR.SP00.A,D,JPY,EUR,SP00,A,2026-12-02,178.10
+EXR.D.CNY.EUR.SP00.A,D,CNY,EUR,SP00,A,2026-12-02,7.7400
+EXR.D.KRW.EUR.SP00.A,D,KRW,EUR,SP00,A,2026-12-02,1550.0
+EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-12-02,1.1560
 """
 
 
@@ -85,7 +85,7 @@ def test_daily_run_creates_event_alert_and_brief(client):
     r = client.get("/api/radar").json()
     live = [e for e in r["events"] if e["id"].startswith("L")]
     assert live and live[0]["signed_score"] == -3
-    assert r["meta"]["fx_last_date"] == "2026-09-15"
+    assert r["meta"]["fx_last_date"] == "2026-12-02"
     al = client.get("/api/alerts").json()
     assert any(a["kind"] == "event" for a in al)
     assert client.get("/api/brief").json()["text"] == "Test brief."
@@ -111,8 +111,21 @@ def test_tools_endpoint_and_admin(client):
     assert s["arrivals_change_pct"]["CN"] < -20
     assert client.post("/api/admin/run").status_code == 401
     ok = client.post("/api/admin/monthly", headers={"Authorization": "Bearer secret"},
-                     json={"kind": "dutyfree", "month": "2026-09", "values": {"sales_bn": 40.0, "shoppers": 420000}})
-    assert ok.status_code == 200 and ok.json()["radar"]["last_data_month"] == "2026-08"  # arrivals for Sep still missing
+                     json={"kind": "dutyfree", "month": "2026-11", "values": {"sales_bn": 40.0, "shoppers": 420000}})
+    assert ok.status_code == 200 and ok.json()["radar"]["last_data_month"] == "2026-10"  # arrivals for Nov still missing
+
+
+def test_brief_can_be_prompted(client, monkeypatch):
+    seen = {}
+    def fake_write(model_name, system, user, max_tokens=900):
+        seen["user"] = user
+        return "Korea first: arrivals up 19% on a year earlier."
+    monkeypatch.setattr(llm, "write", fake_write)
+    r = client.post("/api/brief", json={"instruction": "Focus on Korea"})
+    assert r.status_code == 200 and r.json()["instruction"] == "Focus on Korea"
+    assert "Reader's instruction: Focus on Korea" in seen["user"] and "arrivals_projection" in seen["user"]
+    assert client.get("/api/brief").json()["text"] != r.json()["text"]  # prompted briefs are not stored as today's brief
+    assert client.post("/api/brief", json={"instruction": "x" * 301}).status_code == 413
 
 
 def test_static_app_is_served(client):

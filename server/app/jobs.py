@@ -110,23 +110,43 @@ def template_brief(p: dict) -> str:
     return " ".join(lines)
 
 
-def write_brief(p: dict) -> dict:
-    facts = {"board": p["board"], "nowcast": p["nowcast"][:2],
-             "recent_events": sorted(p["events"], key=lambda e: e["date"])[-6:],
-             "backtest_china_after_advisory": p["backtest"]["arrivals"]["transfer_korea"]["by_origin"]["CN"]["window_mean_err_shock"]}
+BRIEF_SYSTEM = ("You write the morning brief for the Asia-Pacific merchandising team of a European luxury house. "
+                "Use only the facts in the JSON; never invent a number. Default form: 120 words at most, first the one thing that "
+                "matters today, then each origin market in one line, then one recommended check (stock, price or clienteling). "
+                "Months marked proj are model projections, not published data: say so when you use them. "
+                "State uncertainty with the typical error. Plain British English, no headings, no hype, plain text without markdown "
+                "(use '• ' at the start of a line if bullets are asked for). "
+                "If the reader adds an instruction (focus, audience, length, format or language), follow it within these rules; "
+                "if the facts cannot answer it, say so in one sentence.")
+
+
+def brief_facts(p: dict) -> dict:
+    last = p["meta"]["last_data_month"]
+    latest = next((r for r in p["monthly"] if r["month"] == last), {})
+    return {"today": db.now()[:10], "last_published_month": last,
+            "latest_actuals": {k: latest.get(k) for k in ("arr_CN", "arr_KR", "arr_TW", "df_sales_bn", "df_shoppers", "spend_per_shopper")},
+            "board": p["board"], "dutyfree_forecast": p["nowcast"][:2], "arrivals_projection": p.get("arrivals_proj", []),
+            "recent_events": sorted(p["events"], key=lambda e: e["date"])[-6:],
+            "backtest_china_after_advisory": p["backtest"]["arrivals"]["transfer_korea"]["by_origin"]["CN"]["window_mean_err_shock"]}
+
+
+def write_brief(p: dict, instruction: str | None = None, store: bool = True) -> dict:
+    """Write the brief with Claude. With an instruction, the reader's request shapes it; such briefs are not stored."""
+    user = json.dumps(brief_facts(p), ensure_ascii=False, default=str)
+    if instruction:
+        user += "\n\nReader's instruction: " + instruction.strip()[:300]
     try:
-        text = llm.write(config.MODEL_BRIEF,
-                         "You write the morning brief for the Asia-Pacific merchandising team of a European luxury house. "
-                         "Use only the facts in the JSON. 120 words at most: first the one thing that matters today, then each origin "
-                         "market in one line, then one recommended check (stock, price or clienteling). Plain British English, no headings, "
-                         "no hype, state uncertainty with the typical error.",
-                         json.dumps(facts, ensure_ascii=False, default=str))
+        text = llm.write(config.MODEL_BRIEF, BRIEF_SYSTEM, user).strip()
         model_name = config.MODEL_BRIEF
     except llm.LLMUnavailable:
+        if instruction:
+            raise
         text, model_name = template_brief(p), "template"
-    with db.conn() as c:
-        c.execute("INSERT INTO briefs (created_at, model, text, payload) VALUES (?,?,?,?)", (db.now(), model_name, text, "{}"))
-    return {"text": text, "model": model_name}
+    created = db.now()
+    if store and not instruction:
+        with db.conn() as c:
+            c.execute("INSERT INTO briefs (created_at, model, text, payload) VALUES (?,?,?,?)", (created, model_name, text, "{}"))
+    return {"text": text, "model": model_name, "created_at": created, "instruction": instruction or None}
 
 
 def daily_run() -> dict:

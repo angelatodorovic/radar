@@ -44,6 +44,18 @@
   <div class="brief panel" id="brief">
     <div class="brief-text" id="brief-text">Loading</div>
     <div class="brief-meta small muted" id="brief-meta"></div>
+    <form class="brief-ask" id="brief-ask" autocomplete="off">
+      <label class="sr-only" for="brief-q">Ask Claude to rewrite the brief</label>
+      <input id="brief-q" maxlength="300" placeholder="Rewrite it: focus on Korea, three bullets for the CFO, in French…">
+      <button class="btn sm" id="brief-go" type="submit">Rewrite</button>
+      <div class="brief-chips" id="brief-chips">
+        <button type="button" class="chip">Focus on China</button>
+        <button type="button" class="chip">Three bullets for the CFO</button>
+        <button type="button" class="chip">What should a store manager in Ginza do this week?</button>
+        <button type="button" class="chip">Write it in French</button>
+        <button type="button" class="chip" id="brief-reset" hidden>Back to today's brief</button>
+      </div>
+    </form>
   </div>
 
   <div class="stage" id="stage">

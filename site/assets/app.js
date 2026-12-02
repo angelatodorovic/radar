@@ -36,13 +36,79 @@
     let brief = null;
     if (state.mode === "live") { try { brief = await api("/api/brief"); } catch (e) { /* fall back */ } }
     if (!brief) brief = { text: templateBrief(), model: "template" };
-    el("brief-text").textContent = brief.text;
-    el("brief-meta").innerHTML = brief.model === "template"
-      ? `<span>Written from the model's numbers by a fixed template.</span> <a href="#copilot">Ask the copilot</a>`
-      : `<span class="ai">Written by ${esc(brief.model)} from the model's numbers${brief.created_at ? ", " + f.date(brief.created_at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}</span> <a href="#copilot">Ask a follow-up</a>`;
+    todayBrief = brief;
+    showBrief(brief);
+    wireBriefAsk();
     GlobeView.mount();
     renderNowcast();
     renderAlerts();
+  }
+  // ---- the brief can be rewritten on request: server Claude, else Claude from this browser with the user's key ----
+  let todayBrief = null, briefWired = false;
+  const BRIEF_SYSTEM = "You write the morning brief for the Asia-Pacific merchandising team of a European luxury house. "
+    + "Use only the facts in the JSON; never invent a number. Default form: 120 words at most, first the one thing that "
+    + "matters today, then each origin market in one line, then one recommended check (stock, price or clienteling). "
+    + "Months marked proj are model projections, not published data: say so when you use them. "
+    + "State uncertainty with the typical error. Plain British English, no headings, no hype, plain text without markdown "
+    + "(use '• ' at the start of a line if bullets are asked for). "
+    + "If the reader adds an instruction (focus, audience, length, format or language), follow it within these rules; "
+    + "if the facts cannot answer it, say so in one sentence.";
+  function briefFacts() {
+    const last = D.meta.last_data_month, latest = D.monthly.find((r) => r.month === last) || {};
+    const pick = (o, ks) => Object.fromEntries(ks.map((k) => [k, o[k]]));
+    return { today: new Date().toISOString().slice(0, 10), last_published_month: last,
+      latest_actuals: pick(latest, ["arr_CN", "arr_KR", "arr_TW", "df_sales_bn", "df_shoppers", "spend_per_shopper"]),
+      board: D.board, dutyfree_forecast: D.nowcast.slice(0, 2), arrivals_projection: D.arrivals_proj || [],
+      recent_events: [...D.events].sort((a, b) => a.date.localeCompare(b.date)).slice(-6),
+      backtest_china_after_advisory: D.backtest.arrivals.transfer_korea.by_origin.CN.window_mean_err_shock };
+  }
+  function showBrief(b) {
+    el("brief-text").textContent = b.text;
+    const when = b.created_at ? ", " + f.date(b.created_at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+    el("brief-meta").innerHTML = b.model === "template"
+      ? `<span>Written from the model's numbers by a fixed template.</span> <a href="#copilot">Ask the copilot</a>`
+      : `<span class="ai">Written by ${esc(b.model)} from the model's numbers${b.instruction ? `, asked to: “${esc(b.instruction)}”` : when}</span> <a href="#copilot">Ask a follow-up</a>`;
+    el("brief-reset").hidden = !b.instruction;
+  }
+  async function rewriteBrief(instruction) {
+    instruction = (instruction || "").trim().slice(0, 300);
+    if (!instruction) return;
+    const box = el("brief"), go = el("brief-go");
+    box.classList.add("is-busy"); go.disabled = true; go.textContent = "Writing…";
+    el("brief-meta").innerHTML = `<span class="ai">Claude is rewriting the brief: “${esc(instruction)}”</span>`;
+    try {
+      let b;
+      const key = store.get("bdr_key");
+      if (state.mode === "live" && state.health && state.health.llm) {
+        b = await api("/api/brief", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ instruction }) });
+      } else if (key) {
+        const model = store.get("bdr_model") || "claude-sonnet-5-5";
+        const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
+          headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+          body: JSON.stringify({ model, max_tokens: 900, system: BRIEF_SYSTEM,
+            messages: [{ role: "user", content: JSON.stringify(briefFacts()) + "\n\nReader's instruction: " + instruction }] }) });
+        if (!r.ok) { let m = r.status + ""; try { m = (await r.json()).error.message; } catch (e) { /* keep */ } throw new Error(m); }
+        const d = await r.json();
+        b = { text: d.content.filter((x) => x.type === "text").map((x) => x.text).join("").trim(), model, instruction };
+      } else {
+        throw new Error("Rewriting needs Claude, and this copy of the app has no API key. Run it on the server with ANTHROPIC_API_KEY set.");
+      }
+      showBrief(b);
+    } catch (e) {
+      showBrief(todayBrief);
+      el("brief-meta").innerHTML = `<span>Could not rewrite the brief: ${esc(e.message)}</span>`;
+    } finally {
+      box.classList.remove("is-busy"); go.disabled = false; go.textContent = "Rewrite";
+    }
+  }
+  function wireBriefAsk() {
+    if (briefWired) return; briefWired = true;
+    el("brief-ask").addEventListener("submit", (e) => { e.preventDefault(); rewriteBrief(el("brief-q").value); });
+    el("brief-chips").addEventListener("click", (e) => {
+      const b = e.target.closest("button.chip"); if (!b) return;
+      if (b.id === "brief-reset") { el("brief-q").value = ""; showBrief(todayBrief); return; }
+      el("brief-q").value = b.textContent; rewriteBrief(b.textContent);
+    });
   }
   function templateBrief() {
     const n = D.nowcast[0], lead = D.board.find((b) => b.status === "Leaving") || D.board[0];

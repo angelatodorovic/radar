@@ -1,5 +1,6 @@
 /* Flight-flow globe: arcs from China, Korea and Taiwan into Japan, thickness of traffic = monthly arrivals.
-   Scrub or play through 2015-2026 to watch the boom, COVID, the return and China's 2025-26 exit. */
+   Scrub or play through 2015 to the current month to watch the boom, COVID, the return and China's 2025-26 exit.
+   Months JNTO has not published yet are projected by the arrivals model and drawn fainter. */
 window.GlobeView = (function () {
   "use strict";
   const { C, f, el, state } = R;
@@ -14,7 +15,7 @@ window.GlobeView = (function () {
   const FOCUS = new Set(["Japan", "China", "South Korea", "Taiwan"]);
   const RGBA0 = { CN: "rgba(77,155,255,0.05)", KR: "rgba(255,138,76,0.05)", TW: "rgba(31,209,168,0.05)" };
   const RGBA = { CN: "rgba(77,155,255,0.22)", KR: "rgba(255,138,76,0.35)", TW: "rgba(31,209,168,0.4)" };
-  let g = null, months = [], idx = 0, timer = null, rows = [];
+  let g = null, months = [], idx = 0, timer = null, rows = [], lastActual = 0;
 
   function hasWebGL() {
     try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (e) { return false; }
@@ -22,15 +23,15 @@ window.GlobeView = (function () {
   const rnd = (seed) => { const x = Math.sin(seed * 9301 + 49297) * 233280; return x - Math.floor(x); };
 
   function arcsFor(r) {
-    const arcs = [];
+    const arcs = [], fade = r.proj ? 0.45 : 1;
     ["CN", "KR", "TW"].forEach((o, oi) => {
       const v = r["arr_" + o] || 0;
       const n = Math.max(0, Math.min(34, Math.round(v / 40000)));
       for (let i = 0; i < n; i++) {
         const s = CITIES[o][Math.floor(rnd(i * 7 + oi * 101) * CITIES[o].length)];
         const d = DEST[Math.floor(rnd(i * 13 + oi * 57) * (o === "CN" ? DEST.length : 4))];
-        arcs.push({ startLat: s[0], startLng: s[1], endLat: d[0], endLng: d[1], color: [RGBA0[o], COL[o]],
-          dash: 0.45 + rnd(i + oi) * 0.35, time: 1400 + rnd(i * 3 + oi) * 1600, o });
+        arcs.push({ startLat: s[0], startLng: s[1], endLat: d[0], endLng: d[1], color: [RGBA0[o], r.proj ? RGBA[o] : COL[o]],
+          dash: (0.45 + rnd(i + oi) * 0.35) * fade, time: 1400 + rnd(i * 3 + oi) * 1600, o });
       }
     });
     return arcs;
@@ -40,15 +41,18 @@ window.GlobeView = (function () {
 
   function update(i) {
     idx = i; const r = rows[i]; const D = state.D;
-    el("g-month").textContent = f.monthLong(r.month);
+    el("g-month").textContent = f.monthLong(r.month) + (r.proj ? " (projected)" : "");
+    el("stage").classList.toggle("is-proj", !!r.proj);
     const covid = r.month >= "2020-03" && r.month <= "2022-10";
-    el("g-sub").textContent = (covid ? "Borders closed (COVID)" : r.month === D.meta.last_data_month ? "Latest month" : "Visitors to Japan") + ". One arc ≈ 40,000 visitors.";
+    el("g-sub").textContent = r.proj
+      ? "Not published yet: the model's projection from season and the shock index. JNTO publishes each month around the 18th of the next."
+      : (covid ? "Borders closed (COVID)" : r.month === D.meta.last_data_month ? "Latest published month" : "Visitors to Japan") + ". One arc ≈ 40,000 visitors.";
     const prev = rows.find((x) => x.month === (+r.month.slice(0, 4) - 1) + r.month.slice(4));
     el("g-board").innerHTML = ["CN", "KR", "TW"].map((o) => {
       const v = r["arr_" + o], yoy = prev && prev["arr_" + o] ? v / prev["arr_" + o] - 1 : null;
       const st = statusFor(r["S_" + o] || 0);
       return `<div class="ob"><div class="t"><i style="background:${COL[o]}"></i>${R.NAME[o]}</div>
-        <div class="v num">${f.k(v)}</div><div class="s">${yoy == null ? "&nbsp;" : f.pct(yoy, 0) + " on a year earlier"}</div>
+        <div class="v num">${r.proj ? "≈" : ""}${f.k(v)}</div><div class="s">${yoy == null ? "&nbsp;" : f.pct(yoy, 0) + " on a year earlier"}</div>
         <div class="flap s-${st.toLowerCase()}">${st.toUpperCase().split("").map((c) => `<span>${c}</span>`).join("")}</div></div>`;
     }).join("");
     el("g-range").value = i;
@@ -64,7 +68,8 @@ window.GlobeView = (function () {
   function play() {
     const btn = el("g-play");
     if (timer) { clearInterval(timer); timer = null; btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'; btn.setAttribute("aria-label", "Play the timeline"); return; }
-    let i = idx >= rows.length - 1 ? 0 : idx;
+    let i = idx >= lastActual ? 0 : idx;   // from the latest published month, play starts again at 2015 and runs into the projection
+    update(i);
     btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>'; btn.setAttribute("aria-label", "Pause");
     timer = setInterval(() => {
       if (i >= rows.length - 1) { play(); return; }
@@ -74,13 +79,18 @@ window.GlobeView = (function () {
 
   async function mount() {
     const D = state.D;
-    rows = D.monthly.filter((r) => r.arr_CN != null);
+    rows = D.monthly.filter((r) => r.arr_CN != null).concat(D.arrivals_proj || []);
     months = rows.map((r) => r.month);
     const range = el("g-range"); range.max = rows.length - 1;
     range.addEventListener("input", () => { if (timer) play(); update(+range.value); });
     el("g-play").addEventListener("click", play);
-    el("g-ticks").innerHTML = ["2015", "2018", "2020", "2023", "2026"].map((y) => `<span>${y}</span>`).join("");
-    update(rows.length - 1);
+    const lastYear = rows[rows.length - 1].month.slice(0, 4);
+    const nProj = rows.filter((r) => r.proj).length;
+    el("g-ticks").innerHTML = ["2015", "2018", "2020", "2023", lastYear].map((y) => `<span>${y}</span>`).join("")
+      + (nProj ? `<i class="proj-band" style="width:${(nProj / Math.max(1, rows.length - 1) * 100).toFixed(2)}%" title="Projected months"></i>` : "");
+    lastActual = rows.length - 1 - nProj;
+    idx = lastActual;
+    update(idx);
     if (!hasWebGL() || !window.Globe) { el("globe-fallback").hidden = false; return; }
     try {
       const node = el("globe");

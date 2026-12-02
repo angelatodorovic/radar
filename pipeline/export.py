@@ -87,7 +87,7 @@ def build_payload(write_files: bool = False) -> dict:
 
     # ---------- coefficients for scenarios + nowcast ----------
     tr = m[m["role"] == "Train"]
-    allin = m[m["role"].isin(["Train", "Test"])]
+    allin = m[m["role"].isin(["Train", "Test", "Live"])]
     m["dS_w_l1"] = m["dS_w"].shift(1).fillna(0.0)
     coef = {}
     for tgt in ["dl_df_sales_bn", "dl_df_shoppers", "dl_spend_per_shopper"]:
@@ -98,7 +98,7 @@ def build_payload(write_files: bool = False) -> dict:
                      "gamma1": float(b[14]), "rmse_in_sample": float(np.sqrt(np.mean(resid ** 2)))}
     # arrival FX betas per origin (panel baseline, all in-sample months)
     pnl = B.panel(m).dropna(subset=["y", "fx"])
-    pin = pnl[pnl["role"].isin(["Train", "Test"])]
+    pin = pnl[pnl["role"].isin(["Train", "Test", "Live"])]
     bb = B.ols(B.panel_design(pin, 2, ("CN", "KR", "TW")), pin["y"].values)
     arr = {}
     for i, o in enumerate(("CN", "KR", "TW")):
@@ -144,6 +144,26 @@ def build_payload(write_files: bool = False) -> dict:
         nowcast.append(rec)
         prev_fx = fx_now
 
+    # ---------- arrivals projection: months JNTO has not published yet, up to the current month ----------
+    now_m = pd.Timestamp.now().to_period("M").to_timestamp()
+    proj_months = [t for t in horizon if t <= now_m]
+    g0, g1 = arr["gamma_korea"]
+    dS = {o: s_full[f"S_{o}"].diff().fillna(0.0) for o in ("CN", "KR", "TW")}
+    lny = lambda t: 1.0 if B.LNY.get(t.year) == t.month else 0.0
+    lvl = {o: float(m.loc[last, f"arr_{o}"]) for o in ("CN", "KR", "TW")}
+    arrivals_proj = []
+    for t in proj_months:
+        rec = {"month": t.strftime("%Y-%m"), "proj": True}
+        prev_t = t - pd.offsets.MonthBegin(1)
+        for o in ("CN", "KR", "TW"):
+            a = arr[o]
+            dl = (a["season"][t.month - 1] + a["beta_lny"] * (lny(t) - lny(prev_t))
+                  + g0 * float(dS[o].loc[t]) + g1 * float(dS[o].loc[prev_t]))   # no FX term: visitor numbers do not respond to the yen
+            lvl[o] *= float(np.exp(dl))
+            rec[f"arr_{o}"] = round(lvl[o])
+            rec[f"S_{o}"] = num(s_full[f"S_{o}"].loc[t])
+        arrivals_proj.append(rec)
+
     # ---------- departure board: status per origin ----------
     board = []
     for o, name in (("CN", "Mainland China"), ("KR", "South Korea"), ("TW", "Taiwan")):
@@ -186,7 +206,7 @@ def build_payload(write_files: bool = False) -> dict:
                  "prompt": (ROOT / "prompt.md").read_text()},
         "monthly": monthly, "events": events, "evidence": ev, "hermes": hermes,
         "backtest": res, "coef": coef, "arrivals_model": arr, "nowcast": nowcast, "board": board,
-        "price_advantage": pai, "weights_last": w_last,
+        "price_advantage": pai, "weights_last": w_last, "arrivals_proj": arrivals_proj,
     }
     out = json.loads(json.dumps(out, default=float))
     return out
