@@ -1,0 +1,5 @@
+numpy
+pandas
+scipy
+# optional, for score_events.py
+anthropic
