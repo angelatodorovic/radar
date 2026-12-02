@@ -131,3 +131,15 @@ def test_brief_can_be_prompted(client, monkeypatch):
 def test_static_app_is_served(client):
     assert client.get("/").status_code == 200
     assert client.get("/app.html").status_code == 200
+
+
+def test_first_visit_of_the_day_writes_the_brief(client, monkeypatch):
+    from app import config
+    calls = []
+    monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setattr(llm, "write", lambda *a, **k: calls.append(1) or "Today's brief by Claude.")
+    with db.conn() as c:
+        c.execute("DELETE FROM briefs")
+    b1 = client.get("/api/brief").json(); b2 = client.get("/api/brief").json()
+    assert b1["text"] == "Today's brief by Claude." and b1["model"] != "template"
+    assert b2["text"] == b1["text"] and len(calls) == 1      # written once, then reused all day

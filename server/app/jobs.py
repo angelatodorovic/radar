@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import json
+import logging
+import threading
 import traceback
 from datetime import datetime, timedelta, timezone
 
 from . import config, db, feeds, llm, model, push
 from .data_feeds import refresh_fx
+
+log = logging.getLogger("radar.jobs")
 
 AUTO_CONFIRM = True     # live events enter the index immediately; set False to require review in Settings
 
@@ -147,6 +151,31 @@ def write_brief(p: dict, instruction: str | None = None, store: bool = True) -> 
         with db.conn() as c:
             c.execute("INSERT INTO briefs (created_at, model, text, payload) VALUES (?,?,?,?)", (created, model_name, text, "{}"))
     return {"text": text, "model": model_name, "created_at": created, "instruction": instruction or None}
+
+
+_brief_lock = threading.Lock()
+
+
+def todays_brief(p: dict) -> dict:
+    def latest():
+        with db.conn() as c:
+            r = c.execute("SELECT created_at, model, text FROM briefs ORDER BY id DESC LIMIT 1").fetchone()
+        return dict(r) if r else None
+    today = db.now()[:10]
+    b = latest()
+    if b and b["created_at"][:10] == today and b["model"] != "template":
+        return b
+    if not config.ANTHROPIC_API_KEY:
+        return b or {"created_at": None, "model": "template", "text": template_brief(p)}
+    with _brief_lock:                      # one writer; parallel requests wait and reuse the result
+        b = latest()
+        if b and b["created_at"][:10] == today and b["model"] != "template":
+            return b
+        try:
+            return write_brief(p)
+        except Exception as ex:            # Claude unreachable: never leave the page empty
+            log.warning("brief failed: %s", ex)
+            return b or {"created_at": None, "model": "template", "text": template_brief(p)}
 
 
 def daily_run() -> dict:

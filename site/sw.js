@@ -1,5 +1,5 @@
 /* Service worker: offline shell, fresh data when online, push notifications. */
-const VERSION = "radar-v6";
+const VERSION = "radar-v7";
 const SHELL = ["app.html", "index.html", "config.js", "manifest.webmanifest", "assets/app.css", "assets/shell.css", "assets/core.js",
   "assets/app.js", "assets/copilot.js", "assets/globe-view.js", "assets/reader.js", "assets/favicon.svg", "assets/icon-192.png",
   "data/radar.json", "data/countries.geo.json"];
@@ -15,10 +15,9 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   if (url.pathname.includes("/api/")) return;                      // API: always network
   if (url.origin !== location.origin) return;                       // CDNs: browser cache
-  const isData = url.pathname.endsWith(".json");
-  e.respondWith(
-    (isData ? fetch(e.request).then((r) => { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request))
-            : caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); return r; })))
+  e.respondWith(                                                   // network first; cache is the offline fallback
+    fetch(e.request).then((r) => { if (r.ok) { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); } return r; })
+      .catch(() => caches.match(e.request))
   );
 });
 self.addEventListener("push", (e) => {

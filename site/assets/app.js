@@ -33,12 +33,15 @@
   async function renderToday() {
     el("today-date").textContent = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     // brief
-    let brief = null;
-    if (state.mode === "live") { try { brief = await api("/api/brief"); } catch (e) { /* fall back */ } }
-    if (!brief) brief = { text: templateBrief(), model: "template" };
-    todayBrief = brief;
-    showBrief(brief);
+    todayBrief = { text: templateBrief(), model: "template" };
+    showBrief(todayBrief);
     wireBriefAsk();
+    if (state.mode === "live") {
+      if (state.health && state.health.llm) { el("brief").classList.add("is-busy"); el("brief-meta").innerHTML = `<span class="ai">Claude is writing today's brief…</span>`; }
+      api("/api/brief").then((b) => { if (b && b.text && !el("brief").dataset.custom) { todayBrief = b; showBrief(b); } })
+        .catch(() => showBrief(todayBrief))
+        .finally(() => el("brief").classList.remove("is-busy"));
+    }
     GlobeView.mount();
     renderNowcast();
     renderAlerts();
@@ -80,7 +83,11 @@
       let b;
       const key = store.get("bdr_key");
       if (state.mode === "live" && state.health && state.health.llm) {
-        b = await api("/api/brief", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ instruction }) });
+        const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 90000);
+        try {
+          b = await api("/api/brief", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ instruction }), signal: ctl.signal });
+        } catch (e) { throw new Error(e.name === "AbortError" ? "Claude took longer than 90 seconds. Try again." : e.message); }
+        finally { clearTimeout(t); }
       } else if (key) {
         const model = store.get("bdr_model") || "claude-sonnet-5-5";
         const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
@@ -91,12 +98,14 @@
         const d = await r.json();
         b = { text: d.content.filter((x) => x.type === "text").map((x) => x.text).join("").trim(), model, instruction };
       } else {
-        throw new Error("Rewriting needs Claude, and this copy of the app has no API key. Run it on the server with ANTHROPIC_API_KEY set.");
+        throw new Error(state.mode === "live" ? "the server has no Anthropic API key. Add ANTHROPIC_API_KEY under Environment on Render, then redeploy." : "this copy of the app has no API key. Run it on the server with ANTHROPIC_API_KEY set.");
       }
+      if (!b || !b.text) throw new Error("Claude returned an empty answer. Try again.");
+      el("brief").dataset.custom = "1";
       showBrief(b);
     } catch (e) {
       showBrief(todayBrief);
-      el("brief-meta").innerHTML = `<span>Could not rewrite the brief: ${esc(e.message)}</span>`;
+      el("brief-meta").innerHTML = `<span class="brief-err">Could not rewrite the brief: ${esc(e.message)}</span>`;
     } finally {
       box.classList.remove("is-busy"); go.disabled = false; go.textContent = "Rewrite";
     }
@@ -106,7 +115,7 @@
     el("brief-ask").addEventListener("submit", (e) => { e.preventDefault(); rewriteBrief(el("brief-q").value); });
     el("brief-chips").addEventListener("click", (e) => {
       const b = e.target.closest("button.chip"); if (!b) return;
-      if (b.id === "brief-reset") { el("brief-q").value = ""; showBrief(todayBrief); return; }
+      if (b.id === "brief-reset") { el("brief-q").value = ""; delete el("brief").dataset.custom; showBrief(todayBrief); return; }
       el("brief-q").value = b.textContent; rewriteBrief(b.textContent);
     });
   }

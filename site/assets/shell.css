@@ -44,6 +44,7 @@ body.shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-hei
 .brief-meta .ai { display: inline-flex; gap: 6px; align-items: center; }
 .brief-text { white-space: pre-line; transition: opacity .2s; }
 .brief.is-busy .brief-text { opacity: .45; }
+.brief-err { color: #c0392b; font-weight: 500; }
 .brief-ask { margin-top: 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; max-width: 75ch; }
 .brief-ask input { min-width: 0; font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line, rgba(127,127,127,.35)); background: transparent; color: inherit; }
 .brief-ask input:focus-visible { outline: 2px solid var(--indigo); outline-offset: 1px; }

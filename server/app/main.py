@@ -82,11 +82,8 @@ def alerts(limit: int = 30):
 
 @app.get("/api/brief")
 def brief():
-    with db.conn() as c:
-        r = c.execute("SELECT created_at, model, text FROM briefs ORDER BY id DESC LIMIT 1").fetchone()
-    if r:
-        return dict(r)
-    return {"created_at": None, "model": "template", "text": jobs.template_brief(model.payload())}
+    """Today's brief. The first request of the day (UTC) asks Claude to write it if the daily run has not."""
+    return jobs.todays_brief(model.payload())
 
 
 class BriefIn(BaseModel):
